@@ -25,16 +25,18 @@
 
   <main class="container main-content">
     <div class="hero-split-grid">
-      <!-- لوحة رحلات المستفيد (على اليمين) -->
+      <!-- لوحة رحلات الحياة (على اليمين) -->
       <section class="journeys-panel" aria-labelledby="life-events-title">
         <div class="journeys-panel-head">
           <div class="journeys-title-group">
-            <h2 id="life-events-title">رحلات المستفيد</h2>
-            <span class="hint">اختر نوعك أولاً، ثم هدفك، وسترتب لك الخدمات التي تحتاجها خطوة بخطوة</span>
+            <h2 id="life-events-title">رحلات الحياة</h2>
+            <span class="journeys-count-badge">24 رحلة · 8 تجارب</span>
+            <span class="hint">اختر صفتك أو رحلتك، وسنرتب لك الخدمات التي تحتاجها خطوة بخطوة</span>
           </div>
-          <a class="link-button see-all" href="events.html">كل الأحداث ←</a>
+          <a class="link-button see-all" href="events.html">كل الرحلات (24) ←</a>
         </div>
-        <nav id="life-events-list" class="journeys-cards-grid" aria-label="رحلات المستفيد"></nav>
+        <div id="life-event-types" class="hero-type-tabs" role="group" aria-label="تصفية الرحلات حسب نوع المستفيد"></div>
+        <nav id="life-events-list" class="journeys-cards-grid" aria-label="رحلات الحياة"></nav>
       </section>
 
       <!-- بطاقة مساعد الخدمات (على اليسار) -->
@@ -75,7 +77,8 @@
         <div id="filter-groups"></div>
       </aside>
 
-      <section class="guide-results" aria-live="polite">
+      <section id="guide-results" class="guide-results" aria-live="polite">
+        <div id="step-context-banner" class="step-context-banner" hidden></div>
         <div class="results-head">
           <div>
             <h2>جميع الخدمات</h2>

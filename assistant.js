@@ -18,6 +18,30 @@
   };
 
   const EVENT_KEYS = {
+    "J01": ["مزرع", "موقع زراعي", "حيازه", "سجل زراعي", "ارض زراعي", "عماله زراعي"],
+    "J02": ["محاصيل", "بيوت محميه", "زراعه مائيه", "مشاتل", "بذور", "اسمده", "مبيدات"],
+    "J03": ["نخيل", "تمور", "شراء التمور", "تقييم النخيل", "احلال النخيل"],
+    "J04": ["عضوي", "اورجانيك", "زراعه عضويه", "شعار عضوي", "مدخلات عضويه"],
+    "J05": ["تصنيع زراعي", "تسويق", "اسواق النفع العام", "مطاحن", "جوده", "سعودي قاب"],
+    "J06": ["ماشيه", "غنم", "بقر", "ابل", "تربية الماشية", "حلال", "سجل مربي", "ترقيم"],
+    "J07": ["خيل", "حصان", "مربط", "افراس", "خيول", "فروسيه"],
+    "J08": ["دواجن", "دجاج لاحم", "فروج", "مسالخ", "مجازر", "ثروه حيوانيه"],
+    "J09": ["نحل", "عسل", "منحل", "نحال", "طوائف نحل", "ملكات النحل"],
+    "J10": ["عياده بيطري", "طبيب بيطري", "صيدليه بيطريه", "لقاحات", "رعايه بيطريه"],
+    "J11": ["صيد", "صياد", "سمك", "قارب", "لنش", "بحاره", "واسطه بحريه"],
+    "J12": ["استزراع", "سمك مزرع", "احياء مائيه", "احواض سمك", "مفارخ"],
+    "J13": ["بئر", "بير", "حفر بئر", "مياه جوفيه", "رخصه بئر", "تعميق بئر"],
+    "J14": ["ري", "مصارف", "المؤسسه العامه للري", "مختبرات الري", "معالجه ثلاثيه"],
+    "J15": ["سد", "سدود", "حصاد مياه", "امطار", "سيول", "محطه تحليه"],
+    "J16": ["مقاول حفر", "مكاتب هندسيه", "كفاءة المياه", "حفارات"],
+    "J17": ["مزاوله الاستيراد", "تاهيل مستورد", "رخصه استيراد"],
+    "J18": ["استيراد خضار", "استيراد فواكه", "اعلاف", "فسح زراعي", "بذور مستورده"],
+    "J19": ["استيراد مواشي", "استيراد حيوانات", "استيراد ادويه بيطريه", "احياء مائيه"],
+    "J20": ["تصدير", "شهاده صحيه للتصدير", "تصدير تمور", "تصدير مياه"],
+    "J21": ["حيوان اليف", "ترانزيت", "عبور", "سفر مع حيوان", "دخول وخروج"],
+    "J22": ["حطب", "فحم", "غطاء نباتي", "تخييم", "منتزهات", "تشجير", "شتلات", "ارصاد"],
+    "J23": ["دعم ريف", "تنميه ريفيه", "اعانه زراعيه", "صندوق البيئه", "صغار المربين"],
+    "J24": ["استعلام", "ميعاد", "حجز موعد", "بلاغ", "اعتراض", "موردين", "مقابله المعالي"],
     "new-farmer": ["مزرع", "فلاح", "حيازه", "سجل زراعي", "ارض زراعي", "زراعه"],
     "organic-farmer": ["عضوي", "اورجانيك", "زراعه عضويه", "شعار عضوي"],
     "new-fisher": ["صيد", "صياد", "سمك", "قارب", "لنش", "بحاره", "واسطه بحريه"],
@@ -142,6 +166,9 @@
     const keys = EVENT_KEYS[event.id] || [];
     let score = 0;
     const title = normalize(event.title);
+    const exp = normalize(event.experience || "");
+    const code = normalize(event.code || "");
+    if (code && norm === code) score += 40;
     if (title && title === norm) {
       score += 30;
     } else if (title && norm.includes(title)) {
@@ -149,17 +176,29 @@
     } else if (title && title.includes(norm) && norm.length >= 4) {
       score += 15;
     }
+    if (exp && norm.includes(exp)) score += 6;
     for (const key of keys) {
-      if (norm.includes(key)) score += 2;
+      if (norm.includes(normalize(key))) score += 2;
     }
     return score;
+  }
+
+  function stepMatchesService(step, service) {
+    if (!step || !service) return false;
+    if (step.service === service.name) return true;
+    if (Array.isArray(step.supportingServices)) {
+      return step.supportingServices.some(
+        (sup) => sup.serviceName === service.name || (sup.serviceId && sup.serviceId === service.id)
+      );
+    }
+    return false;
   }
 
   function findRelatedEvent(service, events) {
     if (!service || !Array.isArray(events)) return null;
     for (const event of events) {
       if (!Array.isArray(event.steps)) continue;
-      if (event.steps.some((s) => s.service === service.name)) {
+      if (event.steps.some((s) => stepMatchesService(s, service))) {
         return event;
       }
     }
@@ -566,11 +605,11 @@
   function findNextBestAction(service, services, events) {
     if (!service) return null;
 
-    // 1. البحث في رحلات الحياة المرتبة
+    // 1. البحث في رحلات الحياة المرتبة (الخدمات الأساسية والمساندة)
     if (Array.isArray(events)) {
       for (const event of events) {
         if (!Array.isArray(event.steps)) continue;
-        const idx = event.steps.findIndex((s) => s.service === service.name);
+        const idx = event.steps.findIndex((s) => stepMatchesService(s, service));
         if (idx !== -1 && idx < event.steps.length - 1) {
           const next = event.steps[idx + 1];
           const nextS = findService(next.service, services);
@@ -847,7 +886,7 @@
         return guideNamed(well, hrefOf, [{
           title: "بعد رخصة البئر",
           why: "إذا كنت تؤسس مزرعة جديدة، أكمل مسار بدء النشاط الزراعي.",
-          href: "events.html#/individual/new-farmer",
+          href: "events.html#/individual/J01",
         }]);
       }
     }

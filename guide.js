@@ -49,8 +49,9 @@
     lifeEventTypes: document.getElementById("life-event-types"),
     suggestions: document.getElementById("search-suggestions"),
     dropdown: document.getElementById("live-search-dropdown"),
+    stepBanner: document.getElementById("step-context-banner"),
   };
-  const state = { query: "", page: 1, selected: Object.fromEntries(FILTER_GROUPS.map((g) => [g.key, new Set()])) };
+  const state = { query: "", page: 1, stepFilter: null, selected: Object.fromEntries(FILTER_GROUPS.map((g) => [g.key, new Set()])) };
 
   // ---------- الرحلة ----------
 
@@ -122,7 +123,15 @@
   }
 
   function visibleServices() {
-    const hits = window.NaamaSearch.search(searchIndex, state.query).filter((hit) => matchesFilters(hit.service));
+    let hits = window.NaamaSearch.search(searchIndex, state.query).filter((hit) => matchesFilters(hit.service));
+    if (state.stepFilter) {
+      const orderMap = state.stepFilter.orderMap;
+      hits = hits.filter((hit) => orderMap.has(hit.service.id));
+      if (!tokenize(state.query).length) {
+        return hits.map((hit) => hit.service).sort((a, b) => orderMap.get(a.id) - orderMap.get(b.id));
+      }
+      return hits.map((hit) => hit.service);
+    }
     if (!tokenize(state.query).length) {
       const direction = el.sort.value === "za" ? -1 : 1;
       return hits.map((hit) => hit.service).sort((a, b) => direction * a.name.localeCompare(b.name, "ar"));
@@ -163,44 +172,82 @@
 
   // ---------- أحداث الحياة والأعمال ----------
 
-  function lifeEventChip(event, stepsLabel) {
+  function lifeEventChip(event, activeType) {
     const link = createElement("a", "life-event-chip");
-    link.href = `events.html#/${event.type}/${event.id}`;
-    link.append(icon(event.type), createElement("span", "title", event.title));
+    const targetType = activeType && activeType !== "all" ? activeType : event.type;
+    link.href = `events.html#/${targetType}/${event.id}`;
+    const top = createElement("div", "life-event-chip-top");
+    top.append(icon(targetType), createElement("span", "life-event-code", event.code || event.id));
+    link.append(
+      top,
+      createElement("span", "title", event.title),
+      createElement("span", "count", `${event.steps.length} خطوات · ${event.unifiedCount || event.steps.length} خدمة`)
+    );
     return link;
   }
 
-  /** المستفيد يختار نوعه أولًا، ثم تظهر أحداث هذا النوع فقط. */
+  /** المستفيد يختار نوعه أولًا، ثم تظهر رحلات هذا النوع مع إمكانية عرض الكل. */
   function renderLifeEvents() {
     if (!el.lifeEvents) return;
     if (!window.NaamaLifeEvents) {
-      console.warn("لم يُحمَّل life-events.js؛ سيُخفى قسم أحداث الحياة والأعمال.");
+      console.warn("لم يُحمَّل life-events.js؛ سيُخفى قسم رحلات الحياة.");
       const sec = el.lifeEvents.closest("section");
       if (sec) sec.hidden = true;
       return;
     }
-    const { eventsForType, stepsLabel, eventsLabel } = window.NaamaLifeEvents;
+    const { LIFE_EVENTS, eventsForType } = window.NaamaLifeEvents;
     const types = Object.keys(data.taxonomy).filter((typeKey) => eventsForType(typeKey).length);
     const sec = el.lifeEvents.closest("section");
-    if (sec) sec.hidden = !types.length;
+    if (sec) sec.hidden = !LIFE_EVENTS.length;
+
+    const MAX_HERO_CARDS = 8;
     const showType = (typeKey) => {
       if (el.lifeEventTypes) {
-        el.lifeEventTypes.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.type === typeKey)));
+        el.lifeEventTypes.querySelectorAll("button").forEach((b) =>
+          b.setAttribute("aria-pressed", String(b.dataset.type === typeKey))
+        );
       }
-      el.lifeEvents.replaceChildren(...eventsForType(typeKey).map((event) => lifeEventChip(event, stepsLabel)));
+      const list = typeKey === "all" ? LIFE_EVENTS : eventsForType(typeKey);
+      const visible = list.length > MAX_HERO_CARDS ? list.slice(0, MAX_HERO_CARDS - 1) : list;
+      const cards = visible.map((event) => lifeEventChip(event, typeKey));
+      if (list.length > MAX_HERO_CARDS) {
+        const more = createElement("a", "life-event-chip life-event-more");
+        more.href = typeKey === "all" ? "events.html" : `events.html#/${typeKey}`;
+        more.append(
+          createElement("span", "more-plus", `+${list.length - visible.length}`),
+          createElement("span", "title", "عرض باقي الرحلات"),
+          createElement("span", "count", `${list.length} رحلة متاحة ←`)
+        );
+        cards.push(more);
+      }
+      el.lifeEvents.replaceChildren(...cards);
     };
+
     if (el.lifeEventTypes) {
-      el.lifeEventTypes.replaceChildren(...types.map((typeKey) => {
-        const button = createElement("button", "type-tab");
+      const allBtn = createElement("button", "hero-type-tab");
+      allBtn.type = "button";
+      allBtn.dataset.type = "all";
+      allBtn.append(
+        createElement("span", null, "الكل"),
+        createElement("span", "count", String(LIFE_EVENTS.length))
+      );
+      allBtn.addEventListener("click", () => showType("all"));
+
+      const typeBtns = types.map((typeKey) => {
+        const button = createElement("button", "hero-type-tab");
         button.type = "button";
         button.dataset.type = typeKey;
-        button.append(icon(typeKey), createElement("span", null, data.taxonomy[typeKey].label),
-          createElement("span", "count", eventsLabel(eventsForType(typeKey).length)));
+        button.append(
+          icon(typeKey),
+          createElement("span", null, data.taxonomy[typeKey].label),
+          createElement("span", "count", String(eventsForType(typeKey).length))
+        );
         button.addEventListener("click", () => showType(typeKey));
         return button;
-      }));
+      });
+      el.lifeEventTypes.replaceChildren(allBtn, ...typeBtns);
     }
-    if (types.length) showType(types[0]);
+    showType("all");
   }
 
   // ---------- الخدمات الاستباقية ----------
@@ -266,6 +313,10 @@
       card.append(desc);
     }
     const meta = createElement("div", "service-meta");
+    if (state.stepFilter) {
+      const isPrim = service.id === state.stepFilter.primaryId;
+      meta.append(createElement("span", "badge " + (isPrim ? "badge-success" : ""), isPrim ? "خدمة أساسية في الخطوة" : "خدمة مساندة في الخطوة"));
+    }
     for (const label of [service.sector, service.category]) if (label) meta.append(createElement("span", "badge", label));
     if (service.actions.length) meta.append(createElement("span", "badge badge-success", `${service.actions.length} خدمة فرعية`));
     card.append(meta);
@@ -356,18 +407,23 @@
     const hits = window.NaamaSearch.search(searchIndex, cleanQuery);
     const topServices = hits.slice(0, 5).map((h) => h.service);
 
-    // 2. رحلات المستفيد المرتبطة
+    // 2. رحلات الحياة المرتبطة (تشمل اسم الرحلة، التجربة، الخطوات، والخدمات المساندة)
     const allEvents = (window.NaamaLifeEvents && window.NaamaLifeEvents.LIFE_EVENTS) || [];
     const normalizedQuery = window.NaamaDom.normalizeArabic(cleanQuery);
     const matchedEvents = allEvents.filter((ev) => {
-      const titleNorm = window.NaamaDom.normalizeArabic(ev.title);
-      const summNorm = window.NaamaDom.normalizeArabic(ev.summary || "");
-      if (titleNorm.includes(normalizedQuery) || summNorm.includes(normalizedQuery)) return true;
+      const headNorm = window.NaamaDom.normalizeArabic(
+        `${ev.code || ""} ${ev.experience || ""} ${ev.title} ${ev.summary || ""}`
+      );
+      if (headNorm.includes(normalizedQuery)) return true;
+      if (tokens.length > 0 && tokens.every((tok) => headNorm.includes(tok))) return true;
       return ev.steps.some((st) => {
-        const stepNorm = window.NaamaDom.normalizeArabic(st.title + " " + st.service);
-        return tokens.some((tok) => stepNorm.includes(tok));
+        const suppText = (st.supportingServices || []).map((s) => `${s.label || ""} ${s.serviceName || ""}`).join(" ");
+        const stepNorm = window.NaamaDom.normalizeArabic(
+          `${st.title} ${st.service} ${st.serviceLabel || ""} ${suppText}`
+        );
+        return tokens.every((tok) => stepNorm.includes(tok)) || stepNorm.includes(normalizedQuery);
       });
-    }).slice(0, 2);
+    }).slice(0, 3);
 
     if (!topServices.length && !matchedEvents.length) {
       const emptyWrap = createElement("div", "live-dropdown-empty");
@@ -446,11 +502,11 @@
       container.append(secServices);
     }
 
-    // القسم 2: رحلات المستفيد المرتبطة
+    // القسم 2: رحلات الحياة المرتبطة
     if (matchedEvents.length) {
       const secEvents = createElement("div", "live-dropdown-section");
       const secHead = createElement("div", "live-dropdown-head");
-      secHead.append(createElement("span", "live-dropdown-title", "🚀 رحلات المستفيد المرتبطة بطلبك"));
+      secHead.append(createElement("span", "live-dropdown-title", "🚀 رحلات الحياة المرتبطة بطلبك"));
       secEvents.append(secHead);
 
       const eventsList = createElement("div", "live-events-horizontal");
@@ -460,8 +516,8 @@
         evCard.append(icon(ev.type));
         const evText = createElement("div", "live-event-sm-meta");
         evText.append(
-          createElement("strong", null, ev.title),
-          createElement("span", null, `${ev.steps.length} خطوات مرتبة كاملة`)
+          createElement("strong", null, `${ev.code ? ev.code + " · " : ""}${ev.title}`),
+          createElement("span", null, `${ev.experience ? ev.experience + " · " : ""}${ev.steps.length} خطوات مرتبة`)
         );
         evCard.append(evText);
         eventsList.append(evCard);
@@ -504,15 +560,93 @@
     el.dropdown.hidden = false;
   }
 
+  function renderPopularDropdown() {
+    if (!el.dropdown) return;
+    const sec = createElement("div", "live-dropdown-section");
+    const head = createElement("div", "live-dropdown-head");
+    head.append(createElement("span", "live-dropdown-title", "🔥 الكلمات الأكثر بحثًا"));
+    sec.append(head);
+    const chipsWrap = createElement("div", "search-suggestions");
+    renderPopularChips(chipsWrap, (q) => applyQuery(q));
+    sec.append(chipsWrap);
+    el.dropdown.replaceChildren(sec);
+    el.dropdown.hidden = false;
+  }
+
+  function initStepFilter() {
+    const params = new URLSearchParams(location.search);
+    const jId = params.get("journey");
+    const stepNum = parseInt(params.get("step") || "", 10);
+    const typeKey = params.get("type");
+    if (!jId || !stepNum || !window.NaamaLifeEvents) return;
+
+    const event = window.NaamaLifeEvents.LIFE_EVENTS.find((e) => e.id === jId);
+    if (!event) return;
+    const { steps } = window.NaamaLifeEvents.resolveLifeEvent(event, data.services);
+    const resolved = steps[stepNum - 1];
+    if (!resolved) return;
+
+    const orderMap = new Map();
+    let idx = 0;
+    if (resolved.service) orderMap.set(resolved.service.id, idx++);
+    for (const sup of (resolved.supporting || [])) {
+      if (sup.service && !orderMap.has(sup.service.id)) {
+        orderMap.set(sup.service.id, idx++);
+      }
+    }
+
+    state.stepFilter = {
+      event,
+      stepNumber: stepNum,
+      stepTitle: resolved.step.title,
+      typeKey: typeKey || event.type,
+      primaryId: resolved.service ? resolved.service.id : null,
+      orderMap,
+    };
+
+    if (el.stepBanner) {
+      const info = createElement("div", "step-banner-info");
+      info.append(
+        createElement("span", "step-banner-kicker", `${event.code ? event.code + " · " : ""}${event.title}`),
+        createElement("h3", null, `الخطوة ${stepNum}: ${resolved.step.title}`),
+        createElement("p", null, `تمت تصفية الدليل لعرض جميع الخدمات المرتبطة بهذه الخطوة (${orderMap.size} خدمة أساسية ومساندة).`)
+      );
+      const btns = createElement("div", "step-banner-actions");
+      const backBtn = createElement("a", "btn btn-outline", "العودة للرحلة ←");
+      backBtn.href = `events.html#/${state.stepFilter.typeKey}/${event.id}`;
+      const clearStepBtn = createElement("button", "btn btn-light", "عرض جميع خدمات الدليل");
+      clearStepBtn.type = "button";
+      clearStepBtn.addEventListener("click", () => {
+        state.stepFilter = null;
+        el.stepBanner.hidden = true;
+        if (history.replaceState) {
+          history.replaceState(null, "", "index.html#guide-results");
+        }
+        state.page = 1;
+        render();
+      });
+      btns.append(backBtn, clearStepBtn);
+      el.stepBanner.replaceChildren(info, btns);
+      el.stepBanner.hidden = false;
+    }
+  }
+
   state.query = new URLSearchParams(location.search).get("q") || "";
+  initStepFilter();
   el.search.value = state.query;
   el.search.addEventListener("input", () => {
     applyQuery(el.search.value);
-    renderLiveSearchDropdown(el.search.value);
+    if (el.search.value.trim().length >= 2) {
+      renderLiveSearchDropdown(el.search.value);
+    } else {
+      renderPopularDropdown();
+    }
   });
   el.search.addEventListener("focus", () => {
     if (el.search.value.trim().length >= 2) {
       renderLiveSearchDropdown(el.search.value);
+    } else {
+      renderPopularDropdown();
     }
   });
 
