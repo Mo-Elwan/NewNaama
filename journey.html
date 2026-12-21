@@ -9,36 +9,106 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
-<body data-page="journey">
+<body data-page="journey" class="journey-assistant-page">
   <header id="site-header"></header>
 
-  <section class="page-header">
-    <div class="container">
-      <nav id="breadcrumb" class="breadcrumb" aria-label="مسار التنقل"></nav>
-      <p id="step-label" class="step-label"></p>
-      <h1 id="step-title"></h1>
-      <p id="step-hint" class="step-hint"></p>
+  <!-- ترويسة البحث الذكي المدمجة (بنفس ألوان نما المعتمدة) -->
+  <section class="ja-hero" aria-labelledby="ja-hero-title">
+    <div class="container ja-hero-inner">
+      <div class="ja-hero-head">
+        <div>
+          <nav class="breadcrumb ja-breadcrumb" aria-label="مسار التنقل">
+            <a href="index.html">دليل الخدمات الإلكترونية</a>
+            <span class="sep">›</span>
+            <a href="journey.html" aria-current="page">مساعد الخدمات</a>
+          </nav>
+          <h1 id="ja-hero-title">كيف يمكننا مساعدتك اليوم؟</h1>
+          <p class="ja-hero-subtitle">ابحث مباشرة باسم الخدمة أو تصفح عبر التصنيفات أدناه مع إمكانية التبديل الفوري بين المستفيدين والمسارات.</p>
+        </div>
+        <div class="ja-font-controls" role="group" aria-label="التحكم بحجم الخط">
+          <button type="button" id="font-inc-btn" class="ja-font-btn" title="تكبير الخط" aria-label="تكبير الخط">أ+</button>
+          <button type="button" id="font-dec-btn" class="ja-font-btn" title="تصغير الخط" aria-label="تصغير الخط">أ-</button>
+        </div>
+      </div>
+
+      <!-- مربع البحث الفوري (Omnibox) -->
+      <div class="ja-search-container" id="search-container">
+        <label for="search-input" class="sr-only">ابحث باسم الخدمة أو التصنيف</label>
+        <div class="ja-search-box">
+          <svg class="ja-search-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="M20 20l-3.5-3.5"></path>
+          </svg>
+          <input
+            id="search-input"
+            type="search"
+            autocomplete="off"
+            placeholder="ابحث عن خدمة... مثل: استيراد أسمدة، مبيدات، بذور، خيول، رخصة بئر، دعم ريف"
+          >
+          <button
+            id="clear-search-btn"
+            type="button"
+            class="ja-clear-btn"
+            hidden
+            aria-label="مسح البحث"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <!-- القائمة المنسدلة لنتائج البحث الفوري -->
+        <div
+          id="search-dropdown"
+          class="ja-search-dropdown"
+          hidden
+          role="listbox"
+          aria-label="نتائج البحث الفوري"
+        ></div>
+      </div>
+
+      <!-- الأكثر بحثًا -->
+      <div class="ja-popular-row">
+        <span class="ja-popular-label">الأكثر بحثًا:</span>
+        <div id="popular-tags" class="ja-popular-tags"></div>
+      </div>
     </div>
   </section>
 
-  <main class="container main-content">
-    <div class="search-holder">
-      <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path>
-      </svg>
-      <input id="search-input" type="search" autocomplete="off" aria-label="ابحث باسم الخدمة أو التصنيف">
+  <!-- المحتوى الرئيسي -->
+  <main class="container main-content ja-main">
+    <!-- شريط الاختيارات التفاعلي الثابت (Sticky Context Dock Bar) -->
+    <div id="context-dock-wrapper" class="ja-dock-wrapper">
+      <div id="context-dock" class="ja-dock"></div>
     </div>
-    <div id="search-suggestions" class="search-suggestions" aria-label="الأكثر بحثًا"></div>
-    <p id="search-summary" class="search-summary"></p>
-    <div class="toolbar">
-      <button id="back-button" class="btn btn-light" type="button">رجوع</button>
-    </div>
-    <section id="content" aria-live="polite"></section>
+
+    <!-- عنوان الخطوة الحالية -->
+    <div id="section-heading" class="ja-section-heading"></div>
+
+    <!-- منطقة عرض البطاقات أو كرت الخدمة -->
+    <section id="content-area" aria-live="polite"></section>
   </main>
 
   <footer id="site-footer" class="site-footer"></footer>
 
+  <!-- القائمة السفلية للجوال (Mobile Bottom Sheet) -->
+  <div id="mobile-sheet-overlay" class="ja-sheet-overlay" hidden>
+    <div id="mobile-sheet-panel" class="ja-sheet-panel">
+      <div class="ja-sheet-handle"><span></span></div>
+      <div class="ja-sheet-head">
+        <h3 id="mobile-sheet-title"></h3>
+        <button type="button" id="mobile-sheet-close" class="ja-sheet-close" aria-label="إغلاق">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="mobile-sheet-list" class="ja-sheet-list"></div>
+    </div>
+  </div>
+
+  <!-- نافذة التحقق من الأهلية والرسوم -->
   <dialog id="eligibility-dialog" class="modal" aria-label="التحقق من الأهلية والرسوم"></dialog>
+
+  <!-- إشعار منبثق -->
+  <div id="toast" role="status" aria-live="polite" class="ja-toast" hidden></div>
 
   <script src="layout.js"></script>
   <script src="dom.js?v=1"></script>
@@ -47,7 +117,7 @@
   <script src="data.js"></script>
   <script src="search.js"></script>
   <script src="life-events.js"></script>
-  <script src="app.js?v=2"></script>
+  <script src="app.js?v=3"></script>
   <script src="assistant.js"></script>
 </body>
 </html>
